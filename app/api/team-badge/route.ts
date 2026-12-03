@@ -15,7 +15,7 @@ const ALLOWED_BADGE_HOSTS = new Set([
 ]);
 const MAX_BADGE_URL_LENGTH = 600;
 const MAX_BADGE_BYTES = 2 * 1024 * 1024;
-const UNSAFE_SVG_PATTERN = /<\s*(?:script|foreignObject|iframe|object|embed)\b|on[a-z]+\s*=|javascript:/i;
+const UNSAFE_SVG_PATTERN = /<\s*(?:script|foreignObject|iframe|object|embed)\b|\son[a-z]+\s*=|javascript:/i;
 
 function parseBadgeUrl(rawUrl: string | null) {
   if (!rawUrl || rawUrl.length > MAX_BADGE_URL_LENGTH) return null;
