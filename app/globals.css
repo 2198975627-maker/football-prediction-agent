@@ -8165,6 +8165,152 @@ img[src*="/api/flag"] {
   letter-spacing: 0.02em;
 }
 
+/* ============================================================================
+   Apple HIG & Liquid Glass Refinement Layer (apple-design skill)
+   Citations:
+   - liquid-glass.md › The two layers & Cross-platform translation:
+     Liquid Glass ONLY on floating functional bars (.topbar, .workspace-nav,
+     .gateway-lens-switch, .gateway-live-status); content cards stay opaque.
+   - accessibility.md › Mobility & Vision:
+     44px touch targets on mobile/coarse pointers, prefers-reduced-transparency
+     opaque fallback, prefers-contrast: more stronger borders & inks.
+   - buttons.md › Best practices & Style:
+     Restrained accent color budget reserved for primary actions & active tab.
+   ============================================================================ */
+
+/* Functional Layer — Regular Liquid Glass on dark chrome (.topbar) */
+.topbar {
+  background: rgba(6, 18, 15, 0.72);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45);
+  backdrop-filter: blur(26px) saturate(1.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 30px -16px rgba(0, 0, 0, 0.45);
+}
+
+/* Functional Layer — Regular Liquid Glass on light floating stepper (.workspace-nav) */
+.workspace-nav {
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 32px -14px rgba(7, 19, 16, 0.16),
+    0 0 0 1px rgba(15, 42, 34, 0.08);
+  border-radius: 16px;
+}
+
+.workspace-nav button {
+  border-radius: 12px;
+}
+
+.workspace-nav button[aria-current="step"] {
+  background: rgba(15, 123, 83, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(15, 123, 83, 0.12);
+}
+
+/* Functional Layer — Clear Liquid Glass over rich dark media (Gateway controls) */
+.gateway-lens-switch,
+.gateway-live-status {
+  background: rgba(7, 22, 17, 0.42);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 28px -12px rgba(0, 0, 0, 0.42);
+}
+
+/* Content Layer discipline — strictly opaque, never glass-on-glass */
+.panel,
+.workspace-panel,
+.mock-intelligence-brief,
+.fixture-card,
+.structured-prob-grid > div,
+.structured-factor-list > div {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Apple HIG touch-target comfort (44x44 pt on mobile / coarse pointer) */
+@media (max-width: 760px), (pointer: coarse) {
+  .btn,
+  .gateway-enter,
+  .topbar .account-button,
+  .workspace-nav button,
+  .fixture-refresh-button,
+  .fixture-date-shortcuts button,
+  .fixture-league-shortcuts button,
+  .fixture-date-control input,
+  .fixture-search input {
+    min-height: 44px;
+  }
+
+  .fixture-date-shortcuts,
+  .fixture-league-shortcuts {
+    gap: 8px;
+  }
+}
+
+/* Apple HIG Accessibility: Reduce Transparency fallback to solid opaque surfaces */
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: #071411;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .workspace-nav {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--border-strong);
+  }
+
+  .gateway-lens-switch,
+  .gateway-live-status {
+    background: #0a1f19;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+}
+
+/* Apple HIG Accessibility: Increase Contrast mode */
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgba(15, 42, 34, 0.34);
+    --border-strong: rgba(15, 42, 34, 0.52);
+    --ink-secondary: #1e332c;
+    --ink-tertiary: #2c433b;
+  }
+
+  .topbar,
+  .workspace-nav,
+  .gateway-lens-switch,
+  .gateway-live-status {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .topbar {
+    background: #040d0b;
+    border-bottom-color: rgba(255, 255, 255, 0.45);
+  }
+
+  .workspace-nav {
+    background: #ffffff;
+    border: 2px solid #0f7b53;
+  }
+
+  .structured-result mark.mock {
+    border-width: 1.5px;
+    border-color: #825200;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
