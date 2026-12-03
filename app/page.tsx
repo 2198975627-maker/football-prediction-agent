@@ -482,7 +482,18 @@ function proxiedTeamBadgeUrl(url: string | undefined) {
 
   try {
     const parsed = new URL(url);
-    if (["r2.thesportsdb.com", "www.thesportsdb.com", "media.api-sports.io", "cdn.sportmonks.com", "crests.football-data.org"].includes(parsed.hostname)) {
+    if (
+      [
+        "r2.thesportsdb.com",
+        "www.thesportsdb.com",
+        "media.api-sports.io",
+        "cdn.sportmonks.com",
+        "crests.football-data.org",
+        "upload.wikimedia.org",
+        "i.imgur.com",
+        "assets.dfb.de"
+      ].includes(parsed.hostname)
+    ) {
       return `/api/team-badge?url=${encodeURIComponent(url)}`;
     }
   } catch {
@@ -3570,8 +3581,12 @@ function WorkspaceApp() {
                         <div className="fixture-league-grid">
                           {league.fixtures.map((fixture) => {
                             const selected = selectedFixture?.id === fixture.id && selectedFixture.provider === fixture.provider;
-                            const homeBadgeImageUrl = proxiedTeamBadgeUrl(fixture.home.badgeUrl);
-                            const awayBadgeImageUrl = proxiedTeamBadgeUrl(fixture.away.badgeUrl);
+                            const homeBadgeImageUrl = proxiedTeamBadgeUrl(
+                              fixture.home.badgeUrl || curatedClubBadgeUrls[canonicalTeamName(fixture.home.name)]
+                            );
+                            const awayBadgeImageUrl = proxiedTeamBadgeUrl(
+                              fixture.away.badgeUrl || curatedClubBadgeUrls[canonicalTeamName(fixture.away.name)]
+                            );
                             return (
                               <button
                                 className={`fixture-card ${selected ? "selected" : ""}`}
@@ -3589,12 +3604,12 @@ function WorkspaceApp() {
                                 <span className="fixture-card-main">
                                   <span className="fixture-team-row">
                                     <span>
-                                      {homeBadgeImageUrl ? <img src={homeBadgeImageUrl} alt="" /> : <i>{fixture.home.shortCode || fixture.home.name.slice(0, 2)}</i>}
+                                      {homeBadgeImageUrl ? <img src={homeBadgeImageUrl} alt="" loading="lazy" decoding="async" /> : <i>{fixture.home.shortCode || fixture.home.name.slice(0, 2)}</i>}
                                       <b><FootballName name={fixture.home.name} /></b>
                                     </span>
                                     <em>VS</em>
                                     <span>
-                                      {awayBadgeImageUrl ? <img src={awayBadgeImageUrl} alt="" /> : <i>{fixture.away.shortCode || fixture.away.name.slice(0, 2)}</i>}
+                                      {awayBadgeImageUrl ? <img src={awayBadgeImageUrl} alt="" loading="lazy" decoding="async" /> : <i>{fixture.away.shortCode || fixture.away.name.slice(0, 2)}</i>}
                                       <b><FootballName name={fixture.away.name} /></b>
                                     </span>
                                   </span>
