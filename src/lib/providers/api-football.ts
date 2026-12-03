@@ -186,6 +186,65 @@ export async function getApiFootballFixturesByDate(date: string) {
   return normalizeApiFootballFixtures(await request("fixtures", { date: dateOnly(date), timezone: "Asia/Shanghai" }));
 }
 
+const API_FOOTBALL_RANGE_CACHE_MS = 30 * 60_000;
+const API_FOOTBALL_RANGE_DAYS = 5;
+const globalApiFootball = globalThis as typeof globalThis & {
+  __apiFootballRangeCache?: Map<string, { expiresAt: number; fixtures: ScheduledFixture[] }>;
+  __apiFootballRangeRequests?: Map<string, Promise<ScheduledFixture[]>>;
+};
+const rangeCache = globalApiFootball.__apiFootballRangeCache ?? new Map();
+const rangeRequests = globalApiFootball.__apiFootballRangeRequests ?? new Map();
+globalApiFootball.__apiFootballRangeCache = rangeCache;
+globalApiFootball.__apiFootballRangeRequests = rangeRequests;
+
+function isMajorLeagueFixture(fixture: ScheduledFixture) {
+  const country = fixture.country.toLowerCase();
+  const comp = fixture.competition.toLowerCase();
+  if (country === "england" && (comp === "premier league" || comp === "fa cup" || comp === "league cup")) return true;
+  if (country === "spain" && (comp === "la liga" || comp === "primera division" || comp === "copa del rey")) return true;
+  if (country === "germany" && comp === "bundesliga") return true;
+  if (country === "italy" && (comp === "serie a" || comp === "coppa italia")) return true;
+  if (country === "france" && comp === "ligue 1") return true;
+  if (country === "china" && (comp.includes("中超") || comp.includes("足协杯") || comp.includes("super league"))) return true;
+  if (country.includes("saudi") && comp.includes("pro league")) return true;
+  if ((country === "usa" || country.includes("united states")) && comp.includes("major league soccer")) return true;
+  if (comp.includes("uefa champions league") || comp.includes("uefa europa league") || comp.includes("world cup")) return true;
+  return false;
+}
+
+export async function getApiFootballFixturesByRange(dateFrom: string, dateTo: string, forceRefresh = false) {
+  const start = dateOnly(dateFrom);
+  const end = dateOnly(dateTo);
+  const cacheKey = `${start}:${end}`;
+  const cached = rangeCache.get(cacheKey);
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.fixtures;
+  const existing = rangeRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const dates: string[] = [];
+  for (let offset = 0; offset < API_FOOTBALL_RANGE_DAYS; offset += 1) {
+    const day = shiftDate(start, offset);
+    if (day > end) break;
+    dates.push(day);
+  }
+
+  const pending = (async () => {
+    const settled = await Promise.allSettled(dates.map((day) => getApiFootballFixturesByDate(day)));
+    const fixtures = settled
+      .filter((item): item is PromiseFulfilledResult<ScheduledFixture[]> => item.status === "fulfilled")
+      .flatMap((item) => item.value)
+      .filter(isMajorLeagueFixture);
+    if (!settled.some((item) => item.status === "fulfilled")) {
+      throw new ApiFootballError("API-Football range fixture fetch failed.", 502, "API_FOOTBALL_RANGE_ERROR");
+    }
+    rangeCache.set(cacheKey, { fixtures, expiresAt: Date.now() + API_FOOTBALL_RANGE_CACHE_MS });
+    return fixtures;
+  })().finally(() => rangeRequests.delete(cacheKey));
+
+  rangeRequests.set(cacheKey, pending);
+  return pending;
+}
+
 function nameMatches(name: string, query: string) {
   const actual = normalizeName(name);
   const expected = normalizeName(query);
