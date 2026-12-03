@@ -8189,26 +8189,106 @@ img[src*="/api/flag"] {
     0 10px 30px -16px rgba(0, 0, 0, 0.45);
 }
 
-/* Functional Layer — Regular Liquid Glass on light floating stepper (.workspace-nav) */
+/* Functional Layer — Regular Liquid Glass on light floating stepper (.step-switcher / .workspace-nav) */
+.step-switcher,
 .workspace-nav {
-  background: rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.8);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
   backdrop-filter: blur(24px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.86);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
     0 12px 32px -14px rgba(7, 19, 16, 0.16),
     0 0 0 1px rgba(15, 42, 34, 0.08);
   border-radius: 16px;
 }
 
+.step-switcher button,
 .workspace-nav button {
   border-radius: 12px;
+  transition:
+    transform 150ms var(--ease-snappy),
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out;
 }
 
+.step-switcher button[aria-current="step"],
 .workspace-nav button[aria-current="step"] {
   background: rgba(15, 123, 83, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(15, 123, 83, 0.12);
+}
+
+/* Stripe Precision + NVIDIA Data Order — Quantitative Probability Tiles */
+.structured-prob-grid > div {
+  position: relative;
+  overflow: hidden;
+  padding-top: 14px;
+}
+
+.structured-prob-grid > div::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--pitch-emerald);
+  opacity: 0.85;
+}
+
+.structured-prob-grid > div:nth-child(2)::before {
+  background: #64748b;
+}
+
+.structured-prob-grid > div:nth-child(3)::before {
+  background: #2d6f9f;
+}
+
+.structured-prob-grid > div:nth-child(4)::before {
+  background: #b26b00;
+}
+
+/* Stripe Editorial Precision — Report Article Typography & Rhythm */
+article.report {
+  max-width: 74ch;
+  font-size: 13.5px;
+  line-height: 1.74;
+  color: #1c2f29;
+  letter-spacing: 0.005em;
+}
+
+article.report h1,
+article.report h2,
+article.report h3 {
+  color: var(--ink-primary);
+  letter-spacing: -0.02em;
+  margin-top: 1.35em;
+  margin-bottom: 0.5em;
+}
+
+article.report h1:first-child,
+article.report h2:first-child {
+  margin-top: 0;
+}
+
+article.report p,
+article.report li {
+  color: #2c403a;
+}
+
+article.report ul,
+article.report ol {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 6px;
+}
+
+/* Keep sticky stepper from feeling cramped above section headers */
+.workspace-column,
+.panel,
+.workspace-panel {
+  scroll-margin-top: 140px;
 }
 
 /* Functional Layer — Clear Liquid Glass over rich dark media (Gateway controls) */
@@ -8239,6 +8319,7 @@ img[src*="/api/flag"] {
   .btn,
   .gateway-enter,
   .topbar .account-button,
+  .step-switcher button,
   .workspace-nav button,
   .fixture-refresh-button,
   .fixture-date-shortcuts button,
@@ -8262,6 +8343,7 @@ img[src*="/api/flag"] {
     backdrop-filter: none;
   }
 
+  .step-switcher,
   .workspace-nav {
     background: #ffffff;
     -webkit-backdrop-filter: none;
@@ -8288,6 +8370,7 @@ img[src*="/api/flag"] {
   }
 
   .topbar,
+  .step-switcher,
   .workspace-nav,
   .gateway-lens-switch,
   .gateway-live-status {
@@ -8300,6 +8383,7 @@ img[src*="/api/flag"] {
     border-bottom-color: rgba(255, 255, 255, 0.45);
   }
 
+  .step-switcher,
   .workspace-nav {
     background: #ffffff;
     border: 2px solid #0f7b53;
