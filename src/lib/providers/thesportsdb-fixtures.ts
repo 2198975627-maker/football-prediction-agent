@@ -11,6 +11,7 @@ const PRIORITY_LEAGUES = [
   "4331", // German Bundesliga
   "4332", // Italian Serie A
   "4334", // French Ligue 1
+  "4480", // UEFA Champions League
   "4359", // Chinese Super League
   "4668", // Saudi Pro League
   "4346"  // Major League Soccer
@@ -143,6 +144,69 @@ async function loadFixtures(date: string) {
     throw new TheSportsDbFixtureError("TheSportsDB priority league requests all failed.");
   }
   return successful;
+}
+
+async function requestNextLeague(leagueId: string) {
+  const url = new URL(`${BASE_URL}/${apiKey()}/eventsnextleague.php`);
+  url.searchParams.set("id", leagueId);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": "football-prediction-agent/0.1" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000)
+    });
+  } catch {
+    throw new TheSportsDbFixtureError("TheSportsDB network request failed.", "THESPORTSDB_NETWORK_ERROR");
+  }
+  if (!response.ok) {
+    throw new TheSportsDbFixtureError(
+      `TheSportsDB returned ${response.status}.`,
+      response.status === 429 ? "THESPORTSDB_RATE_LIMIT" : "THESPORTSDB_UPSTREAM_ERROR"
+    );
+  }
+  const bytes = await readLimitedResponseBytes(response, MAX_RESPONSE_BYTES);
+  return JSON.parse(new TextDecoder().decode(bytes)) as JsonObject;
+}
+
+export async function getTheSportsDbFixturesByRange(dateFrom: string, dateTo: string, forceRefresh = false) {
+  const cacheKey = `range:${dateFrom}:${dateTo}`;
+  const cached = fixtureCache.get(cacheKey);
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.fixtures;
+  const existing = fixtureRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const startMs = Date.parse(`${dateFrom}T00:00:00Z`);
+  const endMs = Date.parse(`${dateTo}T23:59:59Z`);
+
+  const pending = (async () => {
+    const cutoff = Date.now() - 60_000;
+    while (batchStarts.length && batchStarts[0] < cutoff) batchStarts.shift();
+    if (batchStarts.length >= 3) {
+      throw new TheSportsDbFixtureError(
+        "TheSportsDB free request budget is temporarily exhausted.",
+        "THESPORTSDB_LOCAL_RATE_LIMIT"
+      );
+    }
+    batchStarts.push(Date.now());
+
+    const settled = await Promise.allSettled(PRIORITY_LEAGUES.map((leagueId) => requestNextLeague(leagueId)));
+    const successful = settled
+      .filter((result): result is PromiseFulfilledResult<JsonObject> => result.status === "fulfilled")
+      .flatMap((result) => normalizeTheSportsDbFixtures(result.value))
+      .filter((fixture) => {
+        const ms = Date.parse(fixture.startsAt);
+        return Number.isFinite(ms) && ms >= startMs && ms <= endMs;
+      });
+    if (!settled.some((result) => result.status === "fulfilled")) {
+      throw new TheSportsDbFixtureError("TheSportsDB upcoming league requests all failed.");
+    }
+    fixtureCache.set(cacheKey, { fixtures: successful, expiresAt: Date.now() + CACHE_TTL_MS });
+    return successful;
+  })().finally(() => fixtureRequests.delete(cacheKey));
+
+  fixtureRequests.set(cacheKey, pending);
+  return pending;
 }
 
 export async function getTheSportsDbFixturesByDate(date: string, forceRefresh = false) {

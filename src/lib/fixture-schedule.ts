@@ -2,7 +2,7 @@ import { getAnySportFixturesByDate, isAnySportConfigured } from "./providers/any
 import { getApiFootballFixturesByDate, isApiFootballConfigured } from "./providers/api-football";
 import { getFootballDataFixturesByDate, getFootballDataFixturesByRange, isFootballDataConfigured } from "./providers/football-data";
 import { getOpenLigaDbFixturesByDate, getOpenLigaDbFixturesByRange, isOpenLigaDbConfigured } from "./providers/openligadb-fixtures";
-import { getTheSportsDbFixturesByDate, isTheSportsDbFixtureConfigured } from "./providers/thesportsdb-fixtures";
+import { getTheSportsDbFixturesByDate, getTheSportsDbFixturesByRange, isTheSportsDbFixtureConfigured } from "./providers/thesportsdb-fixtures";
 import { normalizeFootballIdentity } from "./match-identities";
 import type { FixtureProviderId, FixtureSchedule, ScheduledFixture } from "./fixture-types";
 
@@ -18,7 +18,7 @@ const providers: ScheduleProvider[] = [
   { id: "api-football", configured: isApiFootballConfigured, load: getApiFootballFixturesByDate },
   { id: "football-data-org", configured: isFootballDataConfigured, load: getFootballDataFixturesByDate, loadRange: getFootballDataFixturesByRange },
   { id: "openligadb", configured: isOpenLigaDbConfigured, load: getOpenLigaDbFixturesByDate, loadRange: getOpenLigaDbFixturesByRange },
-  { id: "thesportsdb", configured: isTheSportsDbFixtureConfigured, load: getTheSportsDbFixturesByDate }
+  { id: "thesportsdb", configured: isTheSportsDbFixtureConfigured, load: getTheSportsDbFixturesByDate, loadRange: getTheSportsDbFixturesByRange }
 ];
 const providerPriority = new Map(providers.map((provider, index) => [provider.id, index]));
 const DUPLICATE_KICKOFF_TOLERANCE_MS = 6 * 60 * 60_000;
