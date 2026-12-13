@@ -187,9 +187,10 @@ export async function getApiFootballFixturesByDate(date: string) {
 }
 
 const API_FOOTBALL_RANGE_CACHE_MS = 30 * 60_000;
+const API_FOOTBALL_FAILURE_COOLDOWN_MS = 5 * 60_000;
 const API_FOOTBALL_RANGE_DAYS = 5;
 const globalApiFootball = globalThis as typeof globalThis & {
-  __apiFootballRangeCache?: Map<string, { expiresAt: number; fixtures: ScheduledFixture[] }>;
+  __apiFootballRangeCache?: Map<string, { expiresAt: number; fixtures: ScheduledFixture[]; failed?: boolean }>;
   __apiFootballRangeRequests?: Map<string, Promise<ScheduledFixture[]>>;
 };
 const rangeCache = globalApiFootball.__apiFootballRangeCache ?? new Map();
@@ -217,7 +218,12 @@ export async function getApiFootballFixturesByRange(dateFrom: string, dateTo: st
   const end = dateOnly(dateTo);
   const cacheKey = `${start}:${end}`;
   const cached = rangeCache.get(cacheKey);
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.fixtures;
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    if (cached.failed) {
+      throw new ApiFootballError("API-Football range fixture fetch is cooling down after failure.", 502, "API_FOOTBALL_RANGE_COOLDOWN");
+    }
+    return cached.fixtures;
+  }
   const existing = rangeRequests.get(cacheKey);
   if (existing) return existing;
 
@@ -235,6 +241,7 @@ export async function getApiFootballFixturesByRange(dateFrom: string, dateTo: st
       .flatMap((item) => item.value)
       .filter(isMajorLeagueFixture);
     if (!settled.some((item) => item.status === "fulfilled")) {
+      rangeCache.set(cacheKey, { fixtures: [], expiresAt: Date.now() + API_FOOTBALL_FAILURE_COOLDOWN_MS, failed: true });
       throw new ApiFootballError("API-Football range fixture fetch failed.", 502, "API_FOOTBALL_RANGE_ERROR");
     }
     rangeCache.set(cacheKey, { fixtures, expiresAt: Date.now() + API_FOOTBALL_RANGE_CACHE_MS });

@@ -146,19 +146,41 @@ export function groundPredictionEvidence(result: StructuredPrediction, data: Liv
   return grounded;
 }
 
+export function parseModelJsonPayload(raw: string): unknown {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(candidate.slice(start, end + 1));
+    }
+    throw new Error("模型返回的 JSON 格式无法解析。");
+  }
+}
+
 export function normalizePredictionProbabilities(result: StructuredPrediction) {
   const total = result.probabilities.teamA + result.probabilities.draw + result.probabilities.teamB;
-  if (total <= 0) throw new Error("模型返回了无效概率。");
+  if (!Number.isFinite(total) || total <= 0) throw new Error("模型返回了无效概率。");
   const scale = 100 / total;
+  const teamA = Math.round(result.probabilities.teamA * scale * 10) / 10;
+  const draw = Math.round(result.probabilities.draw * scale * 10) / 10;
+  const teamB = Math.round(Math.max(0, 100 - teamA - draw) * 10) / 10;
+  const drift = Math.round((100 - (teamA + draw + teamB)) * 10) / 10;
   return {
     ...result,
     probabilities: {
-      teamA: Math.round(result.probabilities.teamA * scale * 10) / 10,
-      draw: Math.round(result.probabilities.draw * scale * 10) / 10,
-      teamB: Math.round(result.probabilities.teamB * scale * 10) / 10
+      teamA: Math.round((teamA + (teamA >= teamB && teamA >= draw ? drift : 0)) * 10) / 10,
+      draw: Math.round((draw + (draw > teamA && draw >= teamB ? drift : 0)) * 10) / 10,
+      teamB: Math.round((teamB + (teamB > teamA && teamB > draw ? drift : 0)) * 10) / 10
     }
   };
 }
+
+export const AI_REQUEST_TIMEOUT_MS = 42_000;
 
 export async function runOpenAiPrediction(
   input: PredictionInput,
@@ -168,7 +190,7 @@ export async function runOpenAiPrediction(
   model = process.env.OPENAI_MODEL?.trim() || "gpt-5.6-terra",
   options: { safetyIdentifier?: string } = {}
 ) {
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, timeout: AI_REQUEST_TIMEOUT_MS, maxRetries: 1 });
   const response = await client.responses.create({
     model,
     store: false,
@@ -185,7 +207,7 @@ export async function runOpenAiPrediction(
     input: JSON.stringify(compactPredictionEvidence(input, data, quality)),
     text: { format: { type: "json_schema", name: "football_prediction", strict: true, schema: predictionJsonSchema } }
   });
-  const parsed = analysisSchema.parse(JSON.parse(response.output_text));
+  const parsed = analysisSchema.parse(parseModelJsonPayload(response.output_text));
   return {
     result: groundPredictionEvidence(normalizePredictionProbabilities(parsed), data),
     usage: {

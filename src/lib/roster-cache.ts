@@ -86,10 +86,6 @@ function getSupabaseConfig(): SupabaseConfig | null {
   };
 }
 
-export function isSupabaseRosterCacheConfigured() {
-  return Boolean(getSupabaseConfig());
-}
-
 export function isSupabaseRosterCacheWritable() {
   const { url, secretKey } = getSupabaseSettings();
   return Boolean(url && secretKey);

@@ -255,8 +255,9 @@ function buildTeam(name: string, opponent: string) {
   const recent = recentForm(random);
   const xgFor = rounded(1.15 + (attack - 65) * 0.045 + random() * 0.22, 2);
   const xgAgainst = rounded(clamp(1.78 - (defense - 65) * 0.035 + random() * 0.18, 0.58, 1.75), 2);
-  const unavailable = metric(random, 0, 2);
-  const doubts = metric(random, 0, 2);
+  const players = buildPlayers(seedName, random, attack, defense, form);
+  const unavailable = players.filter((player) => player.status === "injured" || player.status === "suspended").length;
+  const doubts = players.filter((player) => player.status === "doubt").length;
   const injurySafety = clamp(92 - unavailable * 12 - doubts * 6, 52, 94);
   const recentPoints = formPoints(recent);
 
@@ -283,7 +284,7 @@ function buildTeam(name: string, opponent: string) {
     travelLoad: (["low", "medium", "high"] as const)[metric(random, 0, 2)],
     unavailable,
     doubts,
-    players: buildPlayers(seedName, random, attack, defense, form),
+    players,
     coach: {
       name: `${shortTeamName(name)} Scenario Coach`,
       flexibility: metric(random, 64, 89),
@@ -293,10 +294,20 @@ function buildTeam(name: string, opponent: string) {
   } satisfies MockTeamIntelligence;
 }
 
-function likelyScore(teamA: number, draw: number, teamB: number) {
-  if (teamA >= teamB + 12) return "2-1";
-  if (teamB >= teamA + 12) return "1-2";
-  if (draw >= 28) return "1-1";
+function likelyScore(
+  teamA: number,
+  draw: number,
+  teamB: number,
+  xgA: number,
+  xgB: number
+) {
+  const highTempo = xgA + xgB >= 3.1;
+  const tight = xgA + xgB <= 2.35;
+  if (teamA >= teamB + 22) return highTempo ? "3-1 / 2-0" : "2-0 / 2-1";
+  if (teamB >= teamA + 22) return highTempo ? "1-3 / 0-2" : "0-2 / 1-2";
+  if (teamA >= teamB + 10) return tight ? "1-0 / 2-0" : "2-1";
+  if (teamB >= teamA + 10) return tight ? "0-1 / 0-2" : "1-2";
+  if (draw >= 27) return tight ? "0-0 / 1-1" : "1-1";
   return teamA >= teamB ? "2-1 / 1-1" : "1-2 / 1-1";
 }
 
@@ -312,7 +323,7 @@ function probability(teamA: MockTeamIntelligence, teamB: MockTeamIntelligence, h
   const a = clamp(Math.round(available * share), 16, 67);
   const b = 100 - draw - a;
   const confidence = clamp(Math.round(58 + Math.abs(difference) * 1.1), 58, 82);
-  return { teamA: a, draw, teamB: b, score: likelyScore(a, draw, b), confidence };
+  return { teamA: a, draw, teamB: b, score: likelyScore(a, draw, b, teamA.xgFor, teamB.xgFor), confidence };
 }
 
 function buildHeadToHead(teamA: string, teamB: string) {
@@ -320,13 +331,16 @@ function buildHeadToHead(teamA: string, teamB: string) {
   const teamAWins = metric(random, 1, 3);
   const draws = metric(random, 0, Math.min(2, 5 - teamAWins));
   const teamBWins = 5 - teamAWins - draws;
+  const drawGoalsEach = draws * metric(random, 0, 1);
+  const goalsTeamA = teamAWins * 2 + drawGoalsEach + teamBWins * metric(random, 0, 1);
+  const goalsTeamB = teamBWins * 2 + drawGoalsEach + teamAWins * metric(random, 0, 1);
   return {
     meetings: 5,
     teamAWins,
     draws,
     teamBWins,
-    goalsTeamA: metric(random, 4, 10),
-    goalsTeamB: metric(random, 4, 10)
+    goalsTeamA,
+    goalsTeamB
   };
 }
 

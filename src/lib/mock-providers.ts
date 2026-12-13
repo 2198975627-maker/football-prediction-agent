@@ -23,15 +23,6 @@ export type FootballDataPack = {
   commonOpponent: string;
 };
 
-export type PublicSourcePack = {
-  sources: Array<{
-    title: string;
-    sourceType: "official" | "sports-media" | "weather";
-    confidence: "high" | "medium";
-    summary: string;
-  }>;
-};
-
 function stableNumber(value: string) {
   return Array.from(value).reduce((total, char) => total + char.charCodeAt(0), 0);
 }
@@ -91,30 +82,5 @@ export function collectFootballData(input: PredictionInput): FootballDataPack {
     },
     h2h: "mock: 最近 5 次交锋胜负接近，未出现明显单边优势。",
     commonOpponent: "mock: 两队近期共同对手表现接近，不能单独作为强弱判断。"
-  };
-}
-
-export function collectPublicSources(input: PredictionInput): PublicSourcePack {
-  return {
-    sources: [
-      {
-        title: `${input.teamA} 赛前训练与阵容动态`,
-        sourceType: "official",
-        confidence: "high",
-        summary: "mock: 官方赛前信息未显示重大新增伤停。"
-      },
-      {
-        title: `${input.teamB} 主教练发布会摘要`,
-        sourceType: "sports-media",
-        confidence: "medium",
-        summary: "mock: 主教练强调防守组织和转换效率。"
-      },
-      {
-        title: "比赛日天气与场地",
-        sourceType: "weather",
-        confidence: "medium",
-        summary: "mock: 天气条件对比赛节奏影响较小。"
-      }
-    ]
   };
 }

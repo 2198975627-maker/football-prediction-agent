@@ -152,8 +152,13 @@ export function assessMatchDataQuality(
 
   const score = checks.reduce((total, check) => total + (check.passed ? check.points : 0), 0);
   const missingRequired = checks.filter((check) => check.required && !check.passed).map((check) => check.label);
+  // Pre-match (> 2h before kickoff) cannot yet have confirmed lineups (15),
+  // formations (5), or in-match fixture stats (20), so the maximum achievable
+  // pre-match score is 60. Inside the 2h lineup window, lineups become required
+  // and the bar stays 75.
+  const minOfficialScore = lineupRequired ? 75 : 60;
   const canRunPreliminaryAnalysis = score >= 35 && checks.slice(0, 3).every((check) => check.passed);
-  const canRunOfficialPrediction = score >= 75 && missingRequired.length === 0;
+  const canRunOfficialPrediction = score >= minOfficialScore && missingRequired.length === 0;
 
   return {
     score,

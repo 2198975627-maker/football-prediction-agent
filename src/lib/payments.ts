@@ -4,6 +4,9 @@ import { getSupabaseSettings } from "./supabase-config";
 import type { AiProvider } from "./ai-provider";
 import type { PredictionInput } from "./schemas";
 import { calculateAiModelCost } from "./ai-costs";
+import { orderMatchesInput, paymentInputSnapshot } from "./payment-matching";
+
+export { orderMatchesInput, paymentInputSnapshot };
 
 export type PaymentOrder = {
   id: string;
@@ -18,24 +21,6 @@ export type PaymentOrder = {
 };
 
 const orderSelect = "id,user_id,status,authorized_cents,charged_cents,currency,stripe_session_id,payment_intent_id,prediction_input";
-
-export function paymentInputSnapshot(input: PredictionInput) {
-  return {
-    teamA: input.teamA.trim(),
-    teamB: input.teamB.trim(),
-    matchDate: input.matchDate.trim(),
-    competition: input.competition.trim(),
-    homeTeam: input.homeTeam,
-    analysisDepth: input.analysisDepth,
-    billingMode: input.billingMode,
-    maxUserChargeCents: input.maxUserChargeCents
-  };
-}
-
-function orderMatchesInput(stored: unknown, input: PredictionInput) {
-  if (!stored || typeof stored !== "object") return false;
-  return JSON.stringify(stored) === JSON.stringify(paymentInputSnapshot(input));
-}
 
 export function stripeClient() {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
