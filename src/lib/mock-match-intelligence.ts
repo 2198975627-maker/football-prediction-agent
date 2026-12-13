@@ -1,4 +1,14 @@
-import { canonicalMockTeamKey, getMockScenarioForTeams, resolveMockTeam } from "./mock-scenarios.ts";
+import {
+  detectCompetitionFormat,
+  dixonColesOutcome,
+  type ScorelineProbability
+} from "./dixon-coles.ts";
+import {
+  canonicalMockTeamKey,
+  getMockScenarioForTeams,
+  inferLeagueBaselineElo,
+  resolveMockTeam
+} from "./mock-scenarios.ts";
 
 export type MockHomeTeam = "team_a" | "team_b" | "neutral";
 
@@ -38,6 +48,7 @@ export type MockPlayerIntelligence = {
 
 export type MockTeamIntelligence = {
   name: string;
+  elo: number;
   attack: number;
   defense: number;
   form: number;
@@ -82,6 +93,12 @@ export type MockMatchIntelligence = {
     teamB: number;
     score: string;
     confidence: number;
+    expectedGoalsA: number;
+    expectedGoalsB: number;
+    over25: number;
+    btts: number;
+    topScores: ScorelineProbability[];
+    eloDiff: number;
   };
   h2h: {
     meetings: number;
@@ -163,10 +180,12 @@ function metric(random: () => number, min: number, max: number) {
   return Math.round(min + random() * (max - min));
 }
 
-function recentForm(random: () => number): Array<"W" | "D" | "L"> {
+function recentForm(random: () => number, formRating: number): Array<"W" | "D" | "L"> {
+  const winThreshold = clamp(0.42 + (formRating - 75) * 0.012, 0.22, 0.68);
+  const drawThreshold = clamp(winThreshold + 0.26, winThreshold + 0.15, 0.88);
   return Array.from({ length: 5 }, () => {
     const value = random();
-    return value > 0.66 ? "W" : value > 0.34 ? "D" : "L";
+    return value < winThreshold ? "W" : value < drawThreshold ? "D" : "L";
   });
 }
 
@@ -242,19 +261,30 @@ function buildPlayers(seedName: string, random: () => number, attack: number, de
   });
 }
 
-function buildTeam(name: string, opponent: string) {
+/**
+ * Seeds intrinsic team metrics solely from the team's canonical key (and league tier baseline for unknown teams),
+ * ensuring permutation symmetry: swapping Team A and Team B never alters a team's intrinsic stats.
+ */
+function buildTeam(name: string, competition?: string) {
   const identity = resolveMockTeam(name);
   const seedName = identity?.canonicalName ?? name;
-  const random = createRandom(hashText(`${canonicalMockTeamKey(name)}|${canonicalMockTeamKey(opponent)}`));
-  const attack = identity?.rating.attack ?? metric(random, 70, 91);
-  const defense = identity?.rating.defense ?? metric(random, 68, 90);
-  const form = identity?.rating.form ?? metric(random, 66, 91);
-  const fitness = identity?.rating.fitness ?? metric(random, 69, 89);
-  const possession = identity?.rating.possession ?? metric(random, 46, 66);
-  const press = identity?.rating.press ?? metric(random, 65, 91);
-  const recent = recentForm(random);
-  const xgFor = rounded(1.15 + (attack - 65) * 0.045 + random() * 0.22, 2);
-  const xgAgainst = rounded(clamp(1.78 - (defense - 65) * 0.035 + random() * 0.18, 0.58, 1.75), 2);
+  const canonicalKey = canonicalMockTeamKey(name);
+  const random = createRandom(hashText(`team-profile-v2|${canonicalKey}`));
+
+  const leagueBaseline = inferLeagueBaselineElo(identity?.league ?? competition);
+  const elo = identity?.elo ?? Math.round(leagueBaseline + (random() - 0.5) * 110);
+  const eloRatingAnchor = clamp(Math.round(74 + (elo - 1650) / 22), 66, 86);
+
+  const attack = identity?.rating.attack ?? clamp(metric(random, eloRatingAnchor - 5, eloRatingAnchor + 5), 65, 88);
+  const defense = identity?.rating.defense ?? clamp(metric(random, eloRatingAnchor - 5, eloRatingAnchor + 5), 65, 88);
+  const form = identity?.rating.form ?? clamp(metric(random, eloRatingAnchor - 6, eloRatingAnchor + 6), 64, 88);
+  const fitness = identity?.rating.fitness ?? clamp(metric(random, 72, 86), 68, 88);
+  const possession = identity?.rating.possession ?? clamp(metric(random, 66, 84), 60, 88);
+  const press = identity?.rating.press ?? clamp(metric(random, 70, 86), 64, 88);
+
+  const recent = recentForm(random, form);
+  const xgFor = rounded(1.05 + (attack - 68) * 0.044 + random() * 0.16, 2);
+  const xgAgainst = rounded(clamp(1.75 - (defense - 68) * 0.036 + random() * 0.14, 0.58, 1.85), 2);
   const players = buildPlayers(seedName, random, attack, defense, form);
   const unavailable = players.filter((player) => player.status === "injured" || player.status === "suspended").length;
   const doubts = players.filter((player) => player.status === "doubt").length;
@@ -263,6 +293,7 @@ function buildTeam(name: string, opponent: string) {
 
   return {
     name,
+    elo,
     attack,
     defense,
     form,
@@ -274,8 +305,8 @@ function buildTeam(name: string, opponent: string) {
     xgAgainst,
     recent,
     recentPoints,
-    recentGoalsFor: clamp(Math.round(xgFor * 5 + random() * 2), 3, 15),
-    recentGoalsAgainst: clamp(Math.round(xgAgainst * 5 + random() * 2), 2, 12),
+    recentGoalsFor: clamp(Math.round(xgFor * 5 + random() * 1.5), 3, 15),
+    recentGoalsAgainst: clamp(Math.round(xgAgainst * 5 + random() * 1.5), 2, 12),
     formation: formations[metric(random, 0, formations.length - 1)],
     buildStyle: buildStyles[metric(random, 0, buildStyles.length - 1)],
     defensiveBlock: defensiveBlocks[metric(random, 0, defensiveBlocks.length - 1)],
@@ -286,61 +317,134 @@ function buildTeam(name: string, opponent: string) {
     doubts,
     players,
     coach: {
-      name: `${shortTeamName(name)} Scenario Coach`,
-      flexibility: metric(random, 64, 89),
-      substitution: metric(random, 62, 88),
-      gameState: metric(random, 63, 90)
+      name: `${shortTeamName(seedName)} Scenario Coach`,
+      flexibility: metric(random, 66, 88),
+      substitution: metric(random, 64, 87),
+      gameState: metric(random, 65, 89)
     }
   } satisfies MockTeamIntelligence;
 }
 
-function likelyScore(
-  teamA: number,
-  draw: number,
-  teamB: number,
-  xgA: number,
-  xgB: number
-) {
-  const highTempo = xgA + xgB >= 3.1;
-  const tight = xgA + xgB <= 2.35;
-  if (teamA >= teamB + 22) return highTempo ? "3-1 / 2-0" : "2-0 / 2-1";
-  if (teamB >= teamA + 22) return highTempo ? "1-3 / 0-2" : "0-2 / 1-2";
-  if (teamA >= teamB + 10) return tight ? "1-0 / 2-0" : "2-1";
-  if (teamB >= teamA + 10) return tight ? "0-1 / 0-2" : "1-2";
-  if (draw >= 27) return tight ? "0-0 / 1-1" : "1-1";
-  return teamA >= teamB ? "2-1 / 1-1" : "1-2 / 1-1";
-}
-
-function probability(teamA: MockTeamIntelligence, teamB: MockTeamIntelligence, homeTeam: MockHomeTeam) {
-  const rating = (team: MockTeamIntelligence) =>
-    team.attack * 0.28 + team.defense * 0.23 + team.form * 0.18 + team.fitness * 0.11
-    + team.press * 0.08 + team.injurySafety * 0.07 + team.recentPoints * 0.35;
-  const homeShift = homeTeam === "team_a" ? 4.2 : homeTeam === "team_b" ? -4.2 : 0;
-  const difference = rating(teamA) - rating(teamB) + homeShift;
-  const draw = clamp(Math.round(27 - Math.abs(difference) * 0.28), 19, 29);
-  const available = 100 - draw;
-  const share = 1 / (1 + Math.exp(-difference / 8.5));
-  const a = clamp(Math.round(available * share), 16, 67);
-  const b = 100 - draw - a;
-  const confidence = clamp(Math.round(58 + Math.abs(difference) * 1.1), 58, 82);
-  return { teamA: a, draw, teamB: b, score: likelyScore(a, draw, b, teamA.xgFor, teamB.xgFor), confidence };
-}
-
-function buildHeadToHead(teamA: string, teamB: string) {
-  const random = createRandom(hashText([teamA, teamB].sort().join("|")));
-  const teamAWins = metric(random, 1, 3);
-  const draws = metric(random, 0, Math.min(2, 5 - teamAWins));
-  const teamBWins = 5 - teamAWins - draws;
+/**
+ * Permutation-symmetric H2H generator: swapping Team A and Team B strictly mirrors
+ * (teamAWins <-> teamBWins) and (goalsTeamA <-> goalsTeamB).
+ */
+function buildHeadToHead(teamAKey: string, teamBKey: string) {
+  const ordered = teamAKey <= teamBKey;
+  const firstKey = ordered ? teamAKey : teamBKey;
+  const secondKey = ordered ? teamBKey : teamAKey;
+  const random = createRandom(hashText(`h2h-v2|${firstKey}|${secondKey}`));
+  const firstWins = metric(random, 1, 3);
+  const draws = metric(random, 0, Math.min(2, 5 - firstWins));
+  const secondWins = 5 - firstWins - draws;
   const drawGoalsEach = draws * metric(random, 0, 1);
-  const goalsTeamA = teamAWins * 2 + drawGoalsEach + teamBWins * metric(random, 0, 1);
-  const goalsTeamB = teamBWins * 2 + drawGoalsEach + teamAWins * metric(random, 0, 1);
+  const goalsFirst = firstWins * 2 + drawGoalsEach + secondWins * metric(random, 0, 1);
+  const goalsSecond = secondWins * 2 + drawGoalsEach + firstWins * metric(random, 0, 1);
   return {
     meetings: 5,
-    teamAWins,
+    teamAWins: ordered ? firstWins : secondWins,
     draws,
-    teamBWins,
-    goalsTeamA,
-    goalsTeamB
+    teamBWins: ordered ? secondWins : firstWins,
+    goalsTeamA: ordered ? goalsFirst : goalsSecond,
+    goalsTeamB: ordered ? goalsSecond : goalsFirst
+  };
+}
+
+function travelPenalty(load: MockTeamIntelligence["travelLoad"]) {
+  return load === "high" ? 1 : load === "medium" ? 0.4 : 0;
+}
+
+function coachComposite(team: MockTeamIntelligence) {
+  return (team.coach.flexibility + team.coach.substitution + team.coach.gameState) / 3;
+}
+
+function aerialEdge(attacker: MockTeamIntelligence, defender: MockTeamIntelligence) {
+  const strikerHeight = attacker.players.find((player) => player.shirtNumber === 9)?.heightCm ?? 185;
+  const centreBackHeight = defender.players.find((player) => player.shirtNumber === 4)?.heightCm ?? 188;
+  return clamp((strikerHeight - centreBackHeight) / 10, -1, 1);
+}
+
+/**
+ * Computes expected goals (lambdaA, lambdaB) using every displayed signal symmetrically
+ * and derives W/D/L probabilities + Top-3 scores strictly from the Dixon-Coles goal matrix.
+ */
+function probability(
+  teamA: MockTeamIntelligence,
+  teamB: MockTeamIntelligence,
+  h2h: MockMatchIntelligence["h2h"],
+  homeTeam: MockHomeTeam,
+  competition?: string
+) {
+  const format = detectCompetitionFormat(competition);
+  const BASE_GOALS = format === "knockout" ? 1.28 : 1.36;
+
+  // 1. Base expected goals from attack/xG vs opponent defense/xGA (symmetric)
+  const rawAttackA = (teamA.xgFor * 0.55 + (0.9 + (teamA.attack - 68) * 0.042) * 0.45);
+  const rawDefenseB = (teamB.xgAgainst * 0.55 + (1.72 - (teamB.defense - 68) * 0.034) * 0.45);
+  const rawAttackB = (teamB.xgFor * 0.55 + (0.9 + (teamB.attack - 68) * 0.042) * 0.45);
+  const rawDefenseA = (teamA.xgAgainst * 0.55 + (1.72 - (teamA.defense - 68) * 0.034) * 0.45);
+
+  let lambdaA = (rawAttackA * rawDefenseB) / BASE_GOALS;
+  let lambdaB = (rawAttackB * rawDefenseA) / BASE_GOALS;
+
+  // 2. League-tier Elo strength differential (crucial for cross-league matchups)
+  const eloDiff = teamA.elo - teamB.elo;
+  const eloLogShift = clamp(eloDiff, -500, 500) / 760;
+
+  // 3. Recent form & points (normalized to [-1, 1])
+  const formLogShift = ((teamA.form - teamB.form) * 0.0045) + ((teamA.recentPoints - teamB.recentPoints) * 0.006);
+
+  // 4. Availability (injurySafety + fitness) & fatigue (restDays + travelLoad)
+  const availabilityShift = ((teamA.injurySafety - teamB.injurySafety) * 0.0038)
+    + ((teamA.fitness - teamB.fitness) * 0.003);
+  const fatigueShift = clamp(teamA.restDays - teamB.restDays, -4, 4) * 0.012
+    - (travelPenalty(teamA.travelLoad) - travelPenalty(teamB.travelLoad)) * 0.025;
+
+  // 5. Tactical matchup: high press disrupting opponent build-up + aerial set-piece threat + coach game management
+  const pressAdvantageA = (teamA.press - teamB.possession) * 0.0022;
+  const pressAdvantageB = (teamB.press - teamA.possession) * 0.0022;
+  const tacticalShift = (pressAdvantageA - pressAdvantageB)
+    + (aerialEdge(teamA, teamB) - aerialEdge(teamB, teamA)) * 0.018
+    + (coachComposite(teamA) - coachComposite(teamB)) * 0.0025;
+
+  // 6. Mild H2H Bayesian nudge (symmetric)
+  const h2hGoalAvg = (h2h.goalsTeamA - h2h.goalsTeamB) / Math.max(1, h2h.meetings);
+  const h2hShift = clamp(h2hGoalAvg, -2, 2) * 0.022;
+
+  // Apply symmetric log-space strength shift
+  const netShift = clamp(eloLogShift + formLogShift + availabilityShift + fatigueShift + tacticalShift + h2hShift, -1.1, 1.1);
+  lambdaA *= Math.exp(netShift * 0.55);
+  lambdaB *= Math.exp(-netShift * 0.55);
+
+  // 7. Home-field advantage calibrated by competition format
+  const hfaBoost = format === "friendly" ? 0.09 : format === "knockout" ? 0.13 : 0.16;
+  const hfaAwayPenalty = hfaBoost * 0.45;
+  if (homeTeam === "team_a") {
+    lambdaA *= Math.exp(hfaBoost);
+    lambdaB *= Math.exp(-hfaAwayPenalty);
+  } else if (homeTeam === "team_b") {
+    lambdaB *= Math.exp(hfaBoost);
+    lambdaA *= Math.exp(-hfaAwayPenalty);
+  }
+
+  const rho = format === "knockout" ? -0.14 : format === "friendly" ? -0.09 : -0.13;
+  const dc = dixonColesOutcome(lambdaA, lambdaB, { rho, decimals: 0 });
+  const sortedProbs = [dc.probabilities.teamA, dc.probabilities.draw, dc.probabilities.teamB].sort((x, y) => y - x);
+  const sharpness = sortedProbs[0] - sortedProbs[1];
+  const confidence = clamp(Math.round(58 + sharpness * 0.48), 58, 82);
+
+  return {
+    teamA: dc.probabilities.teamA,
+    draw: dc.probabilities.draw,
+    teamB: dc.probabilities.teamB,
+    score: dc.topScores.slice(0, 2).map((item) => item.score).join(" / "),
+    confidence,
+    expectedGoalsA: dc.lambdaA,
+    expectedGoalsB: dc.lambdaB,
+    over25: dc.over25,
+    btts: dc.btts,
+    topScores: dc.topScores,
+    eloDiff
   };
 }
 
@@ -352,9 +456,12 @@ function signalEdge(left: number, right: number): "team_a" | "team_b" | "balance
 
 export function buildMockMatchIntelligence(input: MockMatchInput): MockMatchIntelligence {
   const homeTeam = input.homeTeam ?? "neutral";
-  const teamA = buildTeam(input.teamA.trim() || "Team A", input.teamB.trim() || "Team B");
-  const teamB = buildTeam(input.teamB.trim() || "Team B", input.teamA.trim() || "Team A");
-  const predicted = probability(teamA, teamB, homeTeam);
+  const teamAName = input.teamA.trim() || "Team A";
+  const teamBName = input.teamB.trim() || "Team B";
+  const teamA = buildTeam(teamAName, input.competition);
+  const teamB = buildTeam(teamBName, input.competition);
+  const h2h = buildHeadToHead(canonicalMockTeamKey(teamA.name), canonicalMockTeamKey(teamB.name));
+  const predicted = probability(teamA, teamB, h2h, homeTeam, input.competition);
   const availabilityA = teamA.injurySafety + teamA.fitness;
   const availabilityB = teamB.injurySafety + teamB.fitness;
   const aerialA = teamA.players.find((player) => player.shirtNumber === 9)?.heightCm ?? 0;
@@ -370,21 +477,21 @@ export function buildMockMatchIntelligence(input: MockMatchInput): MockMatchInte
     teamA,
     teamB,
     probability: predicted,
-    h2h: buildHeadToHead(canonicalMockTeamKey(teamA.name), canonicalMockTeamKey(teamB.name)),
+    h2h,
     scenarioId: scenario?.id ?? null,
     keySignals: [
       {
         id: "form",
-        label: "近期走势",
-        detail: `${teamA.name} ${teamA.recentPoints} 分 / ${teamB.name} ${teamB.recentPoints} 分（近 5 场演示样本）`,
-        edge: signalEdge(teamA.recentPoints, teamB.recentPoints),
+        label: "实力与近期走势",
+        detail: `${teamA.name} Elo ${teamA.elo} / 近5场 ${teamA.recentPoints} 分 vs ${teamB.name} Elo ${teamB.elo} / 近5场 ${teamB.recentPoints} 分`,
+        edge: signalEdge(teamA.elo / 15 + teamA.recentPoints, teamB.elo / 15 + teamB.recentPoints),
         importance: "high"
       },
       {
         id: "availability",
-        label: "阵容可用性",
-        detail: `${teamA.name} ${teamA.unavailable} 缺阵 ${teamA.doubts} 待定；${teamB.name} ${teamB.unavailable} 缺阵 ${teamB.doubts} 待定`,
-        edge: signalEdge(availabilityA, availabilityB),
+        label: "阵容可用性与体能",
+        detail: `${teamA.name} ${teamA.unavailable} 缺阵 ${teamA.doubts} 待定（休 ${teamA.restDays} 天）；${teamB.name} ${teamB.unavailable} 缺阵 ${teamB.doubts} 待定（休 ${teamB.restDays} 天）`,
+        edge: signalEdge(availabilityA + teamA.restDays * 2, availabilityB + teamB.restDays * 2),
         importance: "high"
       },
       {
@@ -396,9 +503,9 @@ export function buildMockMatchIntelligence(input: MockMatchInput): MockMatchInte
       },
       {
         id: "aerial",
-        label: "高空对位",
-        detail: `${teamA.name} 演示中锋 ${aerialA}cm，对位 ${teamB.name} 演示中卫 ${aerialB}cm`,
-        edge: signalEdge(aerialA, aerialB),
+        label: "高空与预期进球",
+        detail: `预期进球 λ ${predicted.expectedGoalsA} vs ${predicted.expectedGoalsB}（大2.5球 ${predicted.over25}%）；中锋 ${aerialA}cm 对位中卫 ${aerialB}cm`,
+        edge: signalEdge(predicted.expectedGoalsA * 20 + aerialA * 0.2, predicted.expectedGoalsB * 20 + aerialB * 0.2),
         importance: "medium"
       }
     ]

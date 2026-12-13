@@ -229,7 +229,7 @@ export async function POST(request: Request) {
     workflow = markComplete(workflow, "settlement", input.billingMode === "platform"
       ? `实际 API 成本 ${actualApiCostCents} 分，用户结算 ${chargedCents} 分。`
       : "费用由用户自己的 OpenAI 账户承担。");
-    const report = predictionMarkdown(input, matchData, quality, generated.result);
+    const report = predictionMarkdown(input, matchData, quality, generated.result, generated.statisticalPrior);
 
     let refundPending = false;
     if (order) {

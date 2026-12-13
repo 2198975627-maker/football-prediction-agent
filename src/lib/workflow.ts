@@ -41,9 +41,9 @@ export function buildMockStructuredPrediction(input: PredictionInput, intelligen
       draw: intelligence.probability.draw,
       teamB: intelligence.probability.teamB
     },
-    likelyScores: intelligence.probability.score.split("/").map((score) => score.trim()).filter(Boolean),
+    likelyScores: intelligence.probability.topScores.map((item) => item.score),
     confidence: intelligence.probability.confidence,
-    summary: `${leading}在当前演示指标组合中略占优势。结果由攻防、近期状态、体能、阵容可用性、压迫和主客场共同计算，不使用球队名称字符值直接生成概率。`,
+    summary: `${leading}在 Dixon-Coles 泊松模型下略占优势（预期进球 λ ${intelligence.probability.expectedGoalsA} vs ${intelligence.probability.expectedGoalsB}，大 2.5 球 ${intelligence.probability.over25}%，双方进球 ${intelligence.probability.btts}%）。概率由联赛 Elo、攻防 xG、近况、伤停体能、压迫克制、历史交锋与主客场共同推导。`,
     factors: intelligence.keySignals.map((signal) => ({
       title: signal.label,
       direction: signalDirection(signal.edge),
@@ -107,7 +107,9 @@ function mockReport(input: PredictionInput, intelligence: MockMatchIntelligence,
 - ${input.teamA}：${prediction.probabilities.teamA}%
 - 平局：${prediction.probabilities.draw}%
 - ${input.teamB}：${prediction.probabilities.teamB}%
-- 倾向比分：${prediction.likelyScores.join("、")}
+- 预期进球（Dixon-Coles λ）：${input.teamA} ${intelligence.probability.expectedGoalsA} vs ${input.teamB} ${intelligence.probability.expectedGoalsB}
+- 倾向比分（Top 3）：${intelligence.probability.topScores.map((item) => `${item.score} (${item.probability}%)`).join("、")}
+- 进球参考：大 2.5 球 ${intelligence.probability.over25}% ｜ 双方均有进球 ${intelligence.probability.btts}%
 - 演示置信度：${prediction.confidence}%
 
 ${prediction.summary}
