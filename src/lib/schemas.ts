@@ -115,9 +115,9 @@ export type StructuredPrediction = {
 
 export type PredictionProvenance = {
   fixture: "live" | "mock" | "manual";
-  analysis: "live-ai" | "mock-engine";
+  analysis: "live-ai" | "free-quant-mle" | "mock-engine";
   rosters: "live" | "mock" | "mixed" | "missing";
-  billing: "charged" | "byok" | "free-mock";
+  billing: "charged" | "byok" | "free-quant" | "free-mock";
 };
 
 export type PredictionResponse = {

@@ -5,6 +5,7 @@ import { readLimitedJson, RequestBodyTooLargeError } from "@/src/lib/http-securi
 import { checkRateLimit, rateLimitHeaders } from "@/src/lib/rate-limit";
 import { getRuntimeConfig } from "@/src/lib/runtime";
 import { predictionInputSchema } from "@/src/lib/schemas";
+import { runFreeQuantPrediction } from "@/src/lib/free-quant-engine";
 import { runMockPrediction } from "@/src/lib/workflow";
 import { assessMatchDataQuality } from "@/src/lib/match-data-quality";
 import {
@@ -74,6 +75,14 @@ export async function POST(request: Request) {
 
   const config = getRuntimeConfig();
   if (config.providerMode === "mock") {
+    try {
+      const freeQuant = await runFreeQuantPrediction(input);
+      if (freeQuant) {
+        return NextResponse.json({ ok: true, result: freeQuant });
+      }
+    } catch {
+      // Fall back cleanly to offline mock engine if free real-data feeds are temporarily unreachable
+    }
     return NextResponse.json({ ok: true, result: runMockPrediction(input) });
   }
 

@@ -7,6 +7,8 @@ import {
   detectCompetitionFormat,
   dixonColesOutcome
 } from "../src/lib/dixon-coles.ts";
+import { fitDixonColesMle, predictWithDixonColesMle } from "../src/lib/dixon-coles-mle.ts";
+import { canonicalFreeTeamKey, parseFootballDataUkCsv } from "../src/lib/free-quant-engine.ts";
 import { buildMockMatchIntelligence } from "../src/lib/mock-match-intelligence.ts";
 import { compactPredictionEvidence, groundPredictionEvidence } from "../src/lib/openai-prediction.ts";
 
@@ -208,4 +210,50 @@ test("Proper scoring rules compute exact RPS, Brier Score, and Log-Loss", () => 
   ]);
   assert.ok(Math.abs(uniform.rps - 0.2222) < 0.001);
   assert.ok(Math.abs(uniform.brierScore - 0.6667) < 0.001);
+});
+
+test("Joint Dixon-Coles MLE solver separates strong vs weak teams with SOS & xG and preserves neutral symmetry", () => {
+  const matches = [
+    { date: "2026-10-01T15:00:00Z", homeTeam: "Alpha", awayTeam: "Gamma", homeGoals: 3, awayGoals: 0, homeXg: 2.8, awayXg: 0.4 },
+    { date: "2026-10-05T15:00:00Z", homeTeam: "Beta", awayTeam: "Delta", homeGoals: 2, awayGoals: 0, homeXg: 2.1, awayXg: 0.6 },
+    { date: "2026-10-10T15:00:00Z", homeTeam: "Alpha", awayTeam: "Beta", homeGoals: 2, awayGoals: 1, homeXg: 2.0, awayXg: 1.0 },
+    { date: "2026-10-15T15:00:00Z", homeTeam: "Gamma", awayTeam: "Delta", homeGoals: 1, awayGoals: 1, homeXg: 1.1, awayXg: 1.0 },
+    { date: "2026-10-20T15:00:00Z", homeTeam: "Delta", awayTeam: "Alpha", homeGoals: 0, awayGoals: 3, homeXg: 0.5, awayXg: 2.7 },
+    { date: "2026-10-25T15:00:00Z", homeTeam: "Gamma", awayTeam: "Beta", homeGoals: 0, awayGoals: 2, homeXg: 0.6, awayXg: 1.9 }
+  ];
+
+  const model = fitDixonColesMle(matches, { referenceDateMs: Date.parse("2026-11-01T15:00:00Z") });
+  assert.equal(model.matchCount, 6);
+  assert.equal(model.xgMatchCount, 6);
+
+  const alpha = model.teams.get("alpha");
+  const delta = model.teams.get("delta");
+  assert.ok(alpha && delta);
+  assert.ok(alpha.attack > delta.attack + 0.4);
+  assert.ok(alpha.defense > delta.defense + 0.3);
+
+  const ab = predictWithDixonColesMle(model, { teamA: "Alpha", teamB: "Delta", homeTeam: "neutral" });
+  const ba = predictWithDixonColesMle(model, { teamA: "Delta", teamB: "Alpha", homeTeam: "neutral" });
+  assert.equal(ab.outcome.probabilities.teamA, ba.outcome.probabilities.teamB);
+  assert.equal(ab.outcome.probabilities.teamB, ba.outcome.probabilities.teamA);
+  assert.equal(ab.outcome.probabilities.draw, ba.outcome.probabilities.draw);
+  assert.ok(ab.outcome.probabilities.teamA > 65);
+});
+
+test("football-data.co.uk CSV parser extracts HxG/AxG and normalizes shorthand team aliases", () => {
+  const sampleCsv = [
+    "Div,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HTHG,HTAG,HTR,Referee,HxG,AxG,HS,AS,HST,AST",
+    "E0,06/12/2026,16:30,Tottenham,Arsenal,1,1,D,1,0,H,M Oliver,1.51,0.92,13,10,4,4",
+    "E0,05/12/2026,15:00,Man City,Nott'm Forest,3,0,H,2,0,H,A Taylor,2.45,0.38,19,5,8,1"
+  ].join("\n");
+
+  const parsed = parseFootballDataUkCsv(sampleCsv, "test-csv");
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].date, "2026-12-06T16:30:00Z");
+  assert.equal(parsed[0].homeXg, 1.51);
+  assert.equal(parsed[0].awayXg, 0.92);
+  assert.equal(canonicalFreeTeamKey("Man City"), canonicalFreeTeamKey("曼城"));
+  assert.equal(canonicalFreeTeamKey("Nott'm Forest"), canonicalFreeTeamKey("Nottingham Forest"));
+  assert.equal(canonicalFreeTeamKey("Ath Madrid"), canonicalFreeTeamKey("马竞"));
+  assert.equal(canonicalFreeTeamKey("FC Bayern München"), canonicalFreeTeamKey("Bayern Munich"));
 });

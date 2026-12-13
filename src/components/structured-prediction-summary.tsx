@@ -9,7 +9,11 @@ type Props = {
 
 function provenanceLabel(provenance: PredictionProvenance) {
   const fixture = provenance.fixture === "live" ? "真实赛程" : provenance.fixture === "mock" ? "演示赛程" : "手动对阵";
-  const analysis = provenance.analysis === "live-ai" ? "真实 AI 分析" : "模拟指标分析";
+  const analysis = provenance.analysis === "live-ai"
+    ? "真实 AI 分析"
+    : provenance.analysis === "free-quant-mle"
+      ? "真实赛果 MLE 量化（¥0）"
+      : "模拟指标分析";
   return `${fixture} / ${analysis}`;
 }
 
