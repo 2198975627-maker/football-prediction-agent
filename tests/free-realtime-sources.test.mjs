@@ -5,6 +5,7 @@ import {
   normalizeEspnFinishedMatches,
   normalizeEspnFixtures
 } from "../src/lib/providers/espn-fixtures.ts";
+import { normalizeFootballDataUkFixtures } from "../src/lib/providers/football-data-uk-fixtures.ts";
 import { parseRssItems } from "../src/lib/free-match-news.ts";
 
 test("ESPN scoreboard normalizer parses upcoming fixtures and filters completed matches", () => {
@@ -82,4 +83,21 @@ test("RSS parser extracts safe HTTPS links and strips HTML/CDATA cleanly", () =>
   assert.equal(items[0].source, "BBC Sport");
   assert.match(items[0].title, /Arsenal injury boost/);
   assert.equal(items[0].summary, "Bukayo Saka is back in full training.");
+});
+
+test("football-data.co.uk weekly fixtures CSV normalizer expands shorthand names and filters top leagues", () => {
+  const csv = [
+    "Div,Date,Time,HomeTeam,AwayTeam,Referee",
+    "E0,14/12/2026,20:00,Man City,Nott'm Forest,M Oliver",
+    "SP1,15/12/2026,19:00,Ath Madrid,Betis,",
+    "B1,14/12/2026,18:00,Genk,Antwerp,"
+  ].join("\n");
+
+  const fixtures = normalizeFootballDataUkFixtures(csv);
+  assert.equal(fixtures.length, 2);
+  assert.equal(fixtures[0].provider, "football-data-uk");
+  assert.equal(fixtures[0].home.name, "Manchester City");
+  assert.equal(fixtures[0].away.name, "Nottingham Forest");
+  assert.equal(fixtures[1].home.name, "Atletico Madrid");
+  assert.equal(fixtures[1].away.name, "Real Betis");
 });

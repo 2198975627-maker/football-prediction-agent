@@ -2,6 +2,7 @@ import { getAnySportFixturesByDate, isAnySportConfigured } from "./providers/any
 import { getApiFootballFixturesByDate, getApiFootballFixturesByRange, isApiFootballConfigured } from "./providers/api-football";
 import { getEspnFixturesByDate, getEspnFixturesByRange, isEspnFixturesConfigured } from "./providers/espn-fixtures";
 import { getFootballDataFixturesByDate, getFootballDataFixturesByRange, isFootballDataConfigured } from "./providers/football-data";
+import { getFootballDataUkFixturesByDate, getFootballDataUkFixturesByRange, isFootballDataUkConfigured } from "./providers/football-data-uk-fixtures";
 import { getOpenLigaDbFixturesByDate, getOpenLigaDbFixturesByRange, isOpenLigaDbConfigured } from "./providers/openligadb-fixtures";
 import { getTheSportsDbFixturesByDate, getTheSportsDbFixturesByRange, isTheSportsDbFixtureConfigured } from "./providers/thesportsdb-fixtures";
 import { normalizeFootballIdentity } from "./match-identities";
@@ -19,6 +20,7 @@ const providers: ScheduleProvider[] = [
   { id: "api-football", configured: isApiFootballConfigured, load: getApiFootballFixturesByDate, loadRange: getApiFootballFixturesByRange },
   { id: "football-data-org", configured: isFootballDataConfigured, load: getFootballDataFixturesByDate, loadRange: getFootballDataFixturesByRange },
   { id: "espn", configured: isEspnFixturesConfigured, load: getEspnFixturesByDate, loadRange: getEspnFixturesByRange },
+  { id: "football-data-uk", configured: isFootballDataUkConfigured, load: getFootballDataUkFixturesByDate, loadRange: getFootballDataUkFixturesByRange },
   { id: "openligadb", configured: isOpenLigaDbConfigured, load: getOpenLigaDbFixturesByDate, loadRange: getOpenLigaDbFixturesByRange },
   { id: "thesportsdb", configured: isTheSportsDbFixtureConfigured, load: getTheSportsDbFixturesByDate, loadRange: getTheSportsDbFixturesByRange }
 ];

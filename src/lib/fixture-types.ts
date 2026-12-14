@@ -3,6 +3,7 @@ export type FixtureProviderId =
   | "api-football"
   | "football-data-org"
   | "espn"
+  | "football-data-uk"
   | "thesportsdb"
   | "openligadb"
   | "mock-offline";
