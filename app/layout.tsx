@@ -1,27 +1,5 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Noto_Sans_SC, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-  display: "swap"
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-mono",
-  display: "swap"
-});
-
-const notoSansSC = Noto_Sans_SC({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-cjk",
-  display: "swap"
-});
 
 export const metadata: Metadata = {
   title: "赛前情报 | Football Prediction Agent",
@@ -36,8 +14,22 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
-      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable} ${notoSansSC.variable}`}
+      style={
+        {
+          "--font-sans": '"Plus Jakarta Sans"',
+          "--font-mono": '"JetBrains Mono"',
+          "--font-cjk": '"Noto Sans SC"'
+        } as React.CSSProperties
+      }
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        />
+      </head>
       <body>{children}</body>
     </html>
   );
