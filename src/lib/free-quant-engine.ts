@@ -8,6 +8,7 @@ import {
   type HistoricalMatchRecord
 } from "./dixon-coles-mle.ts";
 import { inferLeagueBaselineElo, resolveMockTeam } from "./mock-scenarios.ts";
+import { getEspnFinishedMatchesByLeague } from "./providers/espn-fixtures.ts";
 import { DISCLAIMER, baseWorkflowSteps, findSafetyIssue, markComplete, markWorkflowStep } from "./safety.ts";
 import type { PredictionInput, PredictionResponse, StructuredPrediction } from "./schemas";
 
@@ -595,7 +596,8 @@ export async function loadFreeLeagueDataset(code: FreeLeagueCode): Promise<Leagu
   const task = (async () => {
     const fetches: Array<Promise<HistoricalMatchRecord[]>> = [
       fetchFootballDataUkSeason(code, season).catch(() => []),
-      fetchFootballDataOrgSeason(spec.footballDataCode, season).catch(() => [])
+      fetchFootballDataOrgSeason(spec.footballDataCode, season).catch(() => []),
+      getEspnFinishedMatchesByLeague(code, 21).catch(() => [])
     ];
     if (spec.openLigaCode) {
       fetches.push(fetchOpenLigaDbSeason(spec.openLigaCode, season).catch(() => []));

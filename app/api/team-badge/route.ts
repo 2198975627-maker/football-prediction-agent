@@ -11,6 +11,7 @@ const ALLOWED_BADGE_HOSTS = new Set([
   "upload.wikimedia.org",
   "i.imgur.com",
   "assets.dfb.de",
+  "a.espncdn.com",
   ...((process.env.BADGE_PROXY_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean))
 ]);
 const MAX_BADGE_URL_LENGTH = 600;

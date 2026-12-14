@@ -42,8 +42,8 @@ export async function GET(request: Request) {
     sportsData: {
       fixtureDiscovery: {
         configuredProviders: fixtureProviders,
-        freeProviders: fixtureProviders.filter((provider) => provider === "thesportsdb" || provider === "openligadb"),
-        freePreviewReady: fixtureProviders.some((provider) => provider === "thesportsdb" || provider === "openligadb")
+        freeProviders: fixtureProviders.filter((provider) => provider === "espn" || provider === "thesportsdb" || provider === "openligadb"),
+        freePreviewReady: fixtureProviders.some((provider) => provider === "espn" || provider === "thesportsdb" || provider === "openligadb")
       },
       theSportsDb: {
         apiKeyMode: config.sportsDbApiKeyMode

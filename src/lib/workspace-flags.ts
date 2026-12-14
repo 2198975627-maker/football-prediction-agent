@@ -333,7 +333,8 @@ export function proxiedTeamBadgeUrl(url: string | undefined) {
         "crests.football-data.org",
         "upload.wikimedia.org",
         "i.imgur.com",
-        "assets.dfb.de"
+        "assets.dfb.de",
+        "a.espncdn.com"
       ].includes(parsed.hostname)
     ) {
       return `/api/team-badge?url=${encodeURIComponent(url)}`;

@@ -4,7 +4,7 @@ export const analysisDepthSchema = z.enum(["standard", "deep"]);
 export const billingModeSchema = z.enum(["byok", "platform"]);
 export const homeTeamSchema = z.enum(["team_a", "team_b", "neutral"]);
 export const fixtureProviderSchema = z.enum([
-  "anysport", "api-football", "sportmonks", "football-data-org", "thesportsdb", "openligadb", "mock-offline"
+  "anysport", "api-football", "sportmonks", "football-data-org", "espn", "thesportsdb", "openligadb", "mock-offline"
 ]);
 export const matchDateSchema = z.string().trim().min(1).max(40).superRefine((value, context) => {
   const timestamp = Date.parse(value);

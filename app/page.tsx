@@ -43,6 +43,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CostEstimate, PredictionResponse, WorkflowStep } from "@/src/lib/schemas";
 import type { TeamSlot, WorkspaceView, PlayerStatus, TeamProfile, FormState, FilterState, KeeperPenaltyInsight, ActiveModal, AccountUser, AccountCostSummary, LiveImportStatus, LiveTeamResponse, PlayerEventDataResponse, OfficialSourcesResponse, MatchIntelligenceResponse, FixtureProvider, ScheduledFixture, FixtureScheduleResponse } from "@/src/lib/workspace-ui-types";
+import { PreMatchNewsPanel } from "@/src/components/pre-match-news-panel";
 import { StructuredPredictionSummary } from "@/src/components/structured-prediction-summary";
 import { MockIntelligenceBrief } from "@/src/components/mock-intelligence-brief";
 import { ExperienceGateway, ImmersiveFieldLayer } from "@/src/components/experience-gateway";
@@ -3219,6 +3220,7 @@ function WorkspaceApp() {
                       teamB={form.teamB}
                     />
                   ) : null}
+                  <PreMatchNewsPanel teamA={form.teamA} teamB={form.teamB} />
                   {result.cost.actual ? (
                     <div className="ai-cost-summary" aria-label="本次 AI 用量与成本">
                       <div>
